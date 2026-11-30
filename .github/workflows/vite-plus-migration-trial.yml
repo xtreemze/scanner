@@ -26,7 +26,11 @@ jobs:
           pnpm build
           pnpm dlx --package=vite-plus@1.8.0 vp migrate --no-interactive
           pnpm install
+          pnpm outdated --format json > /tmp/outdated-before.json || true
+          pnpm update
+          pnpm install --frozen-lockfile
           pnpm build
+          pnpm audit --audit-level high
       - name: Export migration diff
         if: always()
         run: |
@@ -36,4 +40,6 @@ jobs:
         if: always()
         with:
           name: vite-plus-migration-patch
-          path: /tmp/vite-plus-migration.patch
+          path: |
+            /tmp/vite-plus-migration.patch
+            /tmp/outdated-before.json
