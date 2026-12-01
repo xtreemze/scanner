@@ -30,23 +30,15 @@ jobs:
           pnpm update
           pnpm install --frozen-lockfile
           node --input-type=module <<'JS'
-          import ts from 'typescript';
           import fs from 'node:fs';
           const path = 'vite.config.ts';
           const source = fs.readFileSync(path, 'utf8');
-          const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-          const matches = [];
-          function visit(node) {
-            if (ts.isPropertyAssignment(node) && node.name.getText(ast) === 'plugins' &&
-                ts.isObjectLiteralExpression(node.parent) &&
-                ts.isCallExpression(node.parent.parent) &&
-                node.parent.parent.expression.getText(ast) === 'defineConfig') matches.push(node.initializer);
-            ts.forEachChild(node, visit);
-          }
-          visit(ast);
-          if (matches.length !== 1) throw new Error('Expected exactly one config plugins property');
-          const expr = matches[0];
-          fs.writeFileSync(path, source.slice(0, expr.getStart(ast)) + '(' + expr.getText(ast) + ') ?? []' + source.slice(expr.end));
+          console.log('Migrated config before correction:\n' + source);
+          const pattern = /\bas\s+([\w.]+\[['"]plugins['"]\])/g;
+          const matches = [...source.matchAll(pattern)];
+          if (matches.length !== 1) throw new Error('Expected exactly one migrated plugins type assertion; inspect config above');
+          const corrected = source.replace(pattern, 'as NonNullable<$1>');
+          fs.writeFileSync(path, corrected);
           JS
           pnpm build
           pnpm audit --audit-level high
